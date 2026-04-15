@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# GasTown agent shim: Gemini 2.5 Pro
+GT_GEMINI_MODEL=pro exec "$(dirname "$(realpath "$0")")/gt-gemini" "$@"

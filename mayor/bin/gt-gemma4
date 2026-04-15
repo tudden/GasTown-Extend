@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# GasTown agent shim: Gemma 4 via LM Studio
+GT_LOCAL_MODEL=gemma4 exec "$(dirname "$(realpath "$0")")/gt-local" "$@"

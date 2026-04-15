@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# GasTown local model wrapper
+# Launches opencode using LM Studio as the backend.
+# Queries LM Studio at startup to discover available models and auto-match.
+#
+# Config: ~/gt/mayor/local-model.json
+#   models.<key>  - hint for matching an LM Studio model (substring match against actual model IDs)
+#   endpoint      - LM Studio API base (default: http://127.0.0.1:1234)
+#   default       - model key to use when GT_LOCAL_MODEL is not set
+#
+# Env overrides:
+#   GT_LOCAL_MODEL   - model key (e.g. "gemma4" or "qwen35")
+#   LMSTUDIO_API_KEY - LM Studio API key (any value works; defaults to "lm-studio")
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$(realpath "$0")")" && pwd)"
+CONFIG="${SCRIPT_DIR}/../local-model.json"
+
+if [[ ! -f "$CONFIG" ]]; then
+  echo "gt-local: config not found at $CONFIG" >&2
+  exit 1
+fi
+
+if ! command -v jq &>/dev/null; then
+  echo "gt-local: jq is required but not installed" >&2
+  exit 1
+fi
+
+if ! command -v opencode &>/dev/null; then
+  echo "gt-local: opencode is required but not installed" >&2
+  exit 1
+fi
+
+ENDPOINT=$(jq -r '.endpoint // "http://127.0.0.1:1234"' "$CONFIG")
+MODEL_KEY="${GT_LOCAL_MODEL:-$(jq -r '.default // "gemma4"' "$CONFIG")}"
+export LMSTUDIO_API_KEY="${LMSTUDIO_API_KEY:-lm-studio}"
+
+# --- Query LM Studio for available models ---
+MODELS_JSON=$(curl -sf \
+  -H "Authorization: Bearer $LMSTUDIO_API_KEY" \
+  "${ENDPOINT}/v1/models" 2>/dev/null || true)
+
+if [[ -z "$MODELS_JSON" ]]; then
+  echo "gt-local: LM Studio not reachable at $ENDPOINT — is it running?" >&2
+  exit 1
+fi
+
+AVAILABLE_IDS=$(echo "$MODELS_JSON" | jq -r '.data[].id' 2>/dev/null || true)
+
+if [[ -z "$AVAILABLE_IDS" ]]; then
+  echo "gt-local: LM Studio returned no models — load a model in LM Studio first" >&2
+  exit 1
+fi
+
+# --- Match model key to an available model ID ---
+# Priority: 1) exact match of configured hint  2) substring match of hint  3) substring match of key
+
+HINT=$(jq -r --arg key "$MODEL_KEY" '.models[$key] // ""' "$CONFIG")
+
+resolve_model() {
+  local query="$1"
+  echo "$AVAILABLE_IDS" | grep -i "$query" | head -1 || true
+}
+
+MODEL=""
+if [[ -n "$HINT" ]]; then
+  # Try exact match first
+  MODEL=$(echo "$AVAILABLE_IDS" | grep -Fx "$HINT" | head -1 || true)
+  # Then hint substring
+  [[ -z "$MODEL" ]] && MODEL=$(resolve_model "$HINT")
+fi
+# Fall back to key substring
+[[ -z "$MODEL" ]] && MODEL=$(resolve_model "$MODEL_KEY")
+
+if [[ -z "$MODEL" ]]; then
+  echo "gt-local: no model matching '$MODEL_KEY' (hint: '$HINT') found in LM Studio" >&2
+  echo "gt-local: available models:" >&2
+  echo "$AVAILABLE_IDS" | sed 's/^/  /' >&2
+  exit 1
+fi
+
+echo "gt-local: using model '$MODEL' (key: $MODEL_KEY)" >&2
+
+exec opencode --model "lmstudio/$MODEL" "$@"

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# GasTown agent shim: Gemini 2.5 Flash
+GT_GEMINI_MODEL=flash exec "$(dirname "$(realpath "$0")")/gt-gemini" "$@"

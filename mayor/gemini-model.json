@@ -1,0 +1,9 @@
+{
+  "default": "pro",
+  "models": {
+    "pro": "gemini-2.5-pro",
+    "flash": "gemini-2.5-flash",
+    "pro31": "gemini-3.1-pro",
+    "flash30": "gemini-3-flash"
+  }
+}

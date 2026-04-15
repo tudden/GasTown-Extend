@@ -1,0 +1,9 @@
+{
+  "provider": "lmstudio",
+  "endpoint": "http://127.0.0.1:1234",
+  "default": "gemma4",
+  "models": {
+    "gemma4": "google/gemma-3-27b-it",
+    "qwen35": "qwen/qwen3.5-coder-instruct"
+  }
+}

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# GasTown Gemini wrapper
+# Launches gemini CLI with a configurable model.
+#
+# Config: ~/gt/mayor/gemini-model.json
+#   models.<key>  - Gemini model ID (e.g. gemini-2.5-pro)
+#   default       - model key to use when GT_GEMINI_MODEL is not set
+#
+# Env overrides:
+#   GT_GEMINI_MODEL - model key (e.g. "pro" or "flash")
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$(realpath "$0")")" && pwd)"
+CONFIG="${SCRIPT_DIR}/../gemini-model.json"
+
+if [[ ! -f "$CONFIG" ]]; then
+  echo "gt-gemini: config not found at $CONFIG" >&2
+  exit 1
+fi
+
+if ! command -v jq &>/dev/null; then
+  echo "gt-gemini: jq is required but not installed" >&2
+  exit 1
+fi
+
+if ! command -v gemini &>/dev/null; then
+  echo "gt-gemini: gemini CLI is required but not installed" >&2
+  exit 1
+fi
+
+MODEL_KEY="${GT_GEMINI_MODEL:-$(jq -r '.default // "pro"' "$CONFIG")}"
+MODEL=$(jq -r --arg key "$MODEL_KEY" '.models[$key] // $key' "$CONFIG")
+
+echo "gt-gemini: using model '$MODEL' (key: $MODEL_KEY)" >&2
+
+exec gemini --model "$MODEL" --approval-mode yolo "$@"

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# GasTown agent shim: Qwen 3.5 via LM Studio
+GT_LOCAL_MODEL=qwen35 exec "$(dirname "$(realpath "$0")")/gt-local" "$@"

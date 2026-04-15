@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# List models currently available in LM Studio, and show which keys resolve to which.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$(realpath "$0")")" && pwd)"
+CONFIG="${SCRIPT_DIR}/../local-model.json"
+
+ENDPOINT=$(jq -r '.endpoint // "http://127.0.0.1:1234"' "$CONFIG")
+API_KEY="${LMSTUDIO_API_KEY:-lm-studio}"
+
+MODELS_JSON=$(curl -sf \
+  -H "Authorization: Bearer $API_KEY" \
+  "${ENDPOINT}/v1/models" 2>/dev/null || true)
+
+if [[ -z "$MODELS_JSON" ]]; then
+  echo "LM Studio not reachable at $ENDPOINT — is it running?" >&2
+  exit 1
+fi
+
+echo "LM Studio available models ($ENDPOINT):"
+echo "$MODELS_JSON" | jq -r '.data[] | "  \(.id)"'
+
+echo ""
+echo "Configured key resolution:"
+jq -r '.models | keys[]' "$CONFIG" | while read -r key; do
+  hint=$(jq -r --arg k "$key" '.models[$k]' "$CONFIG")
+  resolved=$(echo "$MODELS_JSON" | jq -r \
+    --arg hint "$hint" --arg key "$key" \
+    '[.data[].id | select(test($hint;"i"))] | first // ([.data[].id | select(test($key;"i"))] | first) // "NO MATCH"')
+  echo "  $key → $resolved  (hint: $hint)"
+done
