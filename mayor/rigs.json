@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "rigs": {
+    "GasTownDemo": {
+      "git_url": "https://github.com/tudden/gasTownDemo.git",
+      "added_at": "2026-04-14T21:54:11.253586-06:00",
+      "beads": {
+        "repo": "",
+        "prefix": "gtd"
+      }
+    }
+  }
+}
